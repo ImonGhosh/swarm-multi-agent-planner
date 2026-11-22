@@ -6,6 +6,7 @@ Short answers to conceptual questions about the project, kept in one place. Each
 1. [Why was the `verified_last3` selection rule decided?](#1-why-was-the-verified_last3-selection-rule-decided)
 2. [What is a nonce, and why do the baseline and the sampling control use one?](#2-what-is-a-nonce-and-why-do-the-baseline-and-the-sampling-control-use-one)
 3. [Why did we keep the fixed verifier as the quality signal, and why is its strength a limitation?](#3-why-did-we-keep-the-fixed-verifier-as-the-quality-signal-and-why-is-its-strength-a-limitation)
+4. [How do I read Table 9.1, and how are its 95% confidence intervals computed?](#4-how-do-i-read-table-91-and-how-are-its-95-confidence-intervals-computed)
 
 ---
 
@@ -117,3 +118,44 @@ We state this openly, report the verifier-as-solver row, and name a learned rewa
 ### In one line
 
 We kept the strong verifier because the alternatives were too costly or would look like a step backwards, and we admit that this strength makes the results less purely about the LLM swarm and ACO.
+
+---
+
+## 4. How do I read Table 9.1, and how are its 95% confidence intervals computed?
+
+Project guide, Section 9.1: the main table, exact match on the 400 test tasks.
+
+### The columns
+
+| Column | Meaning |
+|---|---|
+| **Configuration** | The system tested. |
+| **Rule** | How the single submitted answer is chosen ("single call" means no choice; the others pick from 48 candidates, Section 3.6). |
+| **Mean** | Exact-match accuracy (day, start and end equal gold), averaged over seeds 0, 1, 2. |
+| **SD** | Standard deviation across the 3 seeds: seed-to-seed variation on the same tasks. |
+| **95% CI (over tasks)** | Uncertainty from having only 400 test tasks, not from the seeds. |
+| **Valid-answer rate** | Share of answers the verifier scores 1.0. At or above exact match, because some valid answers differ from the single gold answer (Section 2.3). |
+| **Seeds 0 / 1 / 2** | The raw exact match of each seed behind the mean and SD. |
+
+The verifier-as-solver row has no SD or per-seed values: it is deterministic (one run, no LLM).
+
+### How to read it
+
+- Compare the Mean column down the rows: 21.75 → 27.67 → 57.42 → 59.33, with 92.75 (verifier-as-solver) as the reference ceiling.
+- Baseline vs swarm (+36 points): the CIs are nowhere near overlapping, so the gain is clearly real.
+- ToT-only vs ToT+ACO (+1.9 points): small compared with the roughly ±5 points of uncertainty on each number, and the CIs overlap heavily. But both systems run on the same tasks, so the right test is **paired**: the Section 9.2 difference is +1.9, 95% CI [+0.3, +3.6]. That just excludes zero, so the gap is probably real but small, and it is significant in only 1 of 3 seeds.
+
+### How the CI is computed
+
+A **percentile bootstrap over tasks** (`bootstrap_ci` in `src/swarm_planner/stats.py`, called from `scripts/evaluate_runs.py`):
+
+1. Take each task's exact-match value (1 or 0), averaged over the 3 seeds: 400 numbers.
+2. Resample 400 tasks with replacement and compute the mean.
+3. Repeat 4,000 times.
+4. Take the 2.5th and 97.5th percentiles of those means.
+
+The tasks are the resampling unit, so the CI reflects "which 400 tasks we happened to test". The random draws use a fixed seed (5), so the CI is reproducible. The paired differences in Section 9.2 use the same method on the per-task difference between two systems.
+
+### It costs no LLM calls
+
+The bootstrap only reshuffles the stored 0/1 results of the finished runs (`predictions.json`, `derived/per_task.csv`). It never queries the model. It is part of the free, offline Evaluate step (Section 7); only the original runs cost money (about $32).

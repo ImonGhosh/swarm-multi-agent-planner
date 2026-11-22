@@ -186,37 +186,52 @@ def fig_pheromone_vs_quality(tables: Path, out: Path) -> None:
     rows = read(tables / "pheromone_vs_quality.csv")
     final = [r for r in rows if r["kind"] == "final"]
     traj = [r for r in rows if r["kind"] == "iteration"]
-    fig, axes = plt.subplots(1, 3, figsize=(11.5, 3.5))
-    # (a) mass on best branch per level, 3 seeds as dots + mean bar
-    ax = axes[0]
+    fig, axg = plt.subplots(2, 2, figsize=(10.0, 7.0))
     xs = np.arange(1, 6)
-    means = []
+    rank_colors = (BLUE, "#c3c2b7", ORANGE)
+    rank_labels = ("truly best branch", "middle branch", "truly worst branch")
+    offs = (-0.27, 0.0, 0.27)
+
+    def level_axis(ax):
+        ax.set_xticks(xs)
+        ax.set_xticklabels([f"L{l}" for l in xs])
+
+    # (a) ground truth: ToT-only verified rate of the truly best / middle / worst branch
+    ax = axg[0][0]
+    for off, key, color, lab in zip(offs, ("tot_rate_best_branch", "tot_rate_middle_branch", "tot_rate_worst_branch"), rank_colors, rank_labels):
+        m = [np.mean([float(r[key]) for r in final if int(r["level"]) == lvl]) * 100 for lvl in xs]
+        ax.bar(xs + off, m, width=0.26, color=color, label=lab)
+    level_axis(ax)
+    ax.set_ylabel("verified rate in ToT-only runs (%)")
+    ax.set_title("(a) ground truth: how well each branch really works", loc="left", fontsize=9.5)
+    ax.legend(loc="upper right", fontsize=8)
+    # (b) the pheromone's final probability on those same branches (seed dots on the best branch)
+    ax = axg[0][1]
+    for off, key, color in zip(offs, ("mass_on_best_branch", "mass_on_middle_branch", "mass_on_worst_branch"), rank_colors):
+        m = [np.mean([float(r[key]) for r in final if int(r["level"]) == lvl]) * 100 for lvl in xs]
+        ax.bar(xs + off, m, width=0.26, color=color)
     for lvl in xs:
-        vals = [float(r["mass_on_best_branch"]) for r in final if int(r["level"]) == lvl]
-        means.append(np.mean(vals))
-        ax.scatter([lvl] * len(vals), vals, color=BLUE, s=14, zorder=3)
-    ax.bar(xs, means, color=BLUE, alpha=0.35, width=0.55)
-    ax.axhline(1 / 3, color=ORANGE, lw=1.5, ls="--")
-    ax.text(0.6, 1 / 3 + 0.015, "chance (1/3)", color=ORANGE, ha="left", fontsize=8)
-    ax.set_xticks(xs)
-    ax.set_xticklabels([f"L{l}" for l in xs])
-    ax.set_ylabel("final probability on the best branch")
-    ax.set_ylim(0, 0.8)
-    ax.set_title("(a) final probability on the best branch", loc="left", fontsize=9.5)
-    # (b) best vs worst top-1
-    ax = axes[1]
+        vals = [float(r["mass_on_best_branch"]) * 100 for r in final if int(r["level"]) == lvl]
+        ax.scatter([lvl + offs[0]] * len(vals), vals, color=INK, s=10, zorder=3, label="single seed" if lvl == 1 else None)
+    ax.axhline(100 / 3, color="#c3c2b7", lw=1, ls="--", label="chance (1/3)")
+    level_axis(ax)
+    ax.set_ylim(0, 70)
+    ax.set_ylabel("final ACO probability (%)")
+    ax.set_title("(b) what the pheromone gives those same branches", loc="left", fontsize=9.5)
+    ax.legend(loc="upper right", fontsize=8)
+    # (c) best vs worst top-1
+    ax = axg[1][0]
     for off, key, color, lab in ((-0.17, "top1_is_best", BLUE, "most probable = best"), (0.17, "top1_is_worst", ORANGE, "most probable = worst")):
         m = [np.mean([float(r[key]) for r in final if int(r["level"]) == lvl]) * 100 for lvl in xs]
         ax.bar(xs + off, m, width=0.32, color=color, label=lab)
     ax.axhline(100 / 3, color="#c3c2b7", lw=1, ls="--")
-    ax.set_xticks(xs)
-    ax.set_xticklabels([f"L{l}" for l in xs])
+    level_axis(ax)
     ax.set_ylabel("tasks (%)")
-    ax.set_title("(b) the pheromone's favourite branch is ...", loc="left", fontsize=9.5)
+    ax.set_title("(c) the pheromone's favourite branch is ...", loc="left", fontsize=9.5)
     ax.set_ylim(0, 80)
     ax.legend(loc="upper right", fontsize=8)
-    # (c) trajectory
-    ax = axes[2]
+    # (d) trajectory
+    ax = axg[1][1]
     for lvl in xs:
         acc = defaultdict(list)
         for r in traj:
@@ -231,7 +246,7 @@ def fig_pheromone_vs_quality(tables: Path, out: Path) -> None:
     ax.set_xlabel("iteration")
     ax.set_ylabel("probability on the best branch")
     ax.set_xticks(range(2, 7))
-    ax.set_title("(c) over the iterations", loc="left", fontsize=9.5)
+    ax.set_title("(d) over the iterations", loc="left", fontsize=9.5)
     n = [r["tasks"] for r in final if int(r["level"]) == 1]
     fig.suptitle(
         "Does the pheromone point at branches that really work? Reference: per-branch verified rate in the independent "

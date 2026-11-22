@@ -533,7 +533,7 @@ About 305 M input and 8 M output tokens per ToT run (the 5-shot prompt is long a
 
 Figures are in `results/aggregate/analysis/figures/` (PNG and PDF), tables in `results/aggregate/analysis/tables/`.
 
-### 10.1 Is it the tree, or just "many attempts plus a verifier"? (sampling control)
+### 10.1 Is it the tree, or just "many attempts plus a verifier"? *(Important)*
 
 ![Sampling control comparison](results/aggregate/analysis/figures/sampling_control_comparison.png)
 
@@ -543,7 +543,7 @@ Figures are in `results/aggregate/analysis/figures/` (PNG and PDF), tables in `r
 - Result: a verified answer exists among the 48 candidates in 31% of tasks for the control, against 62% / 64% for ToT-only / ToT+ACO.
 - **Caveat:** we tested temperature 0.7 only. A higher temperature or a "be diverse" prompt might help the control; we say "the sampling control as specified", not "any sampling".
 
-### 10.2 Does ACO change the search? (the main evidence for the professor's Req. 4)
+### 10.2 Does ACO change the search? (the main evidence for the professor's Req. 4) *(Important)*
 
 ![Verified share per iteration](results/aggregate/analysis/figures/verified_share_per_iteration.png)
 
@@ -557,14 +557,33 @@ Share of the 3,200 walks per iteration (400 tasks × 8 agents) whose answer the 
 
 - **Iteration 1 is identical** (as it must be: no pheromone yet). From then on ACO pulls the swarm towards verified answers every round; ToT-only stays flat because it never learns.
 - Among tasks that already had a success, by iteration 6: **62%** of ACO's walks are verified against **22%** for ToT-only.
-- Same picture for the average score of a walk (ACO 0.476 → 0.637, ToT-only flat at about 0.48) and for exact-match walks (ACO 11% → 36%, ToT-only flat at 11–12%) (`scores_per_iteration.png`).
+**The same picture in verifier scores** (0 to 1 per answer; 1.0 = verified). If ACO only produced more perfect answers by luck, the ordinary scores would not move; they do.
 
-### 10.3 Does the pheromone point to the branches that really work? (the key figure)
+![Verifier score per iteration](results/aggregate/analysis/figures/scores_per_iteration.png)
+
+- **(a) Best walk of the iteration.** This is the score of the best of the 8 walks. ACO rises from 0.68 to 0.79. ToT-only stays at about 0.67–0.69. This is the quality of the best answer on offer each round, which is what a selection rule looks at.
+- **(b) Mean of the 8 walks.** This is the typical walk, not just the best. ACO rises from 0.476 to 0.637. ToT-only stays flat at about 0.48. The whole swarm improves, not only its best member.
+- **Exact-match walks** (not plotted, in `tables/per_iteration.csv`, column `exact_trace_share`): the share of walks that equal the gold answer rises for ACO from 11% to 36%, while ToT-only stays flat at 11–12%. Mean over seeds 0–2 (share of the 3,200 walks per iteration whose answer equals gold):
+
+  | Iteration | 1 | 2 | 3 | 4 | 5 | 6 |
+  |---|---|---|---|---|---|---|
+  | ToT-only | 11.1% | 11.2% | 11.6% | 11.1% | 11.9% | 11.8% |
+  | ToT+ACO | 11.2% | 15.6% | 20.6% | 26.5% | 31.6% | 35.9% |
+- Iteration 1 is identical in all of these (no pheromone yet), and the gap opens from iteration 2 on.
+
+### 10.3 Does the pheromone point to the branches that really work? (*(Important)*)
 
 ![Pheromone vs branch quality](results/aggregate/analysis/figures/pheromone_vs_branch_quality.png)
 
 **How we checked it.** For each task, level and branch we measured how often that branch leads to a verified answer *in the ToT-only runs*. Those runs pick branches at random, so they give an unbiased "true quality" of every branch, independent of ACO. Then we asked: did ACO's pheromone end up on the truly best branch? (Tasks where the branches really differ, at least 5 points between best and worst, and ACO deposited at least once.)
 
+**The four panels:**
+- **(a) Ground truth.** The ToT-only verified rate of the truly best, middle and worst branch per level. *Insight:* the branch choice matters most at L1 (about 42% for the best vs 11% for the worst) and the spread narrows towards L4–L5. This is the reference for the other panels. Caveat: best and worst are picked from noisy estimates, so the gaps are inflated, most at L4–L5.
+- **(b) What the pheromone gives those branches.** ACO's final probability on the same best, middle and worst branches (dots = the 3 seeds). *Insight:* the order is the same as the ground truth at every level, and at L1 the values (about 59 / 31 / 10%) are close to proportional to (a). Where (a) is flat (L4, L5), (b) stays near 1/3. The seeds agree closely.
+- **(c) The favourite branch.** The share of tasks where ACO's top branch is the truly best or the truly worst one (the table above). *Insight:* the result holds per task, not just on average: at L1 the top pick is the best in 65% of tasks and the worst in 5%, and by L5 it is close to chance.
+- **(d) Over the iterations.** The probability on the best branch after each iteration. *Insight:* learning builds up gradually and is still rising at iteration 6, fastest at L1 and L2, barely at L4–L5. The pheromone gains strength from accumulated verified answers and concentrates where the choice matters.
+
+**Data from panels "b" and "c" in tabular format** :
 | Level | Final ACO probability on the truly best branch (chance = 0.333) | ACO's favourite branch is the best / the worst one (chance 33% each) |
 |---|---|---|
 | L1 | **0.588** | **65%** / 5% |
@@ -573,15 +592,19 @@ Share of the 3,200 walks per iteration (400 tasks × 8 agents) whose answer the 
 | L4 | 0.392 | 44% / 23% |
 | L5 | 0.369 | 38% / 29% |
 
+**Conclusions** :
 - **ACO learns where the choice matters** (L1, L2) and stays close to uniform where it does not (L4, L5).
 - This is exactly the ranking our independent dev analysis found (Section 10.6: only L1, and weakly L2, change correctness).
 - So the pheromone is not just reinforcing whatever came first; it moves onto genuinely better strategies.
 
-**Entropy** (`pheromone_heatmap_and_entropy.png`) measures how spread out the probabilities are: 1.0 means uniform, lower means concentrated. After the last update it is 0.53 (L1), 0.54 (L2), 0.61 (L3), 0.75 (L4), 0.78 (L5).
+**Entropy** : *(Not so important)*
+Entropy measures how spread out the probabilities are: 1.0 means uniform, lower means concentrated. After the last update it is 0.53 (L1), 0.54 (L2), 0.61 (L3), 0.75 (L4), 0.78 (L5).
+
+![Pheromone heatmap and entropy](results/aggregate/analysis/figures/pheromone_heatmap_and_entropy.png)
 
 The heatmap of the probability *averaged over tasks* stays near 0.33. That is because the best branch differs from task to task, so the concentration only shows per task (entropy, table above).
 
-### 10.4 Why the +2 points under best-of-all are not an ACO effect
+### 10.4 Why the +2 points under best-of-all are not an ACO effect *(Not so important)*
 
 This is the subtle point to understand well.
 
@@ -598,29 +621,39 @@ This is the honest discussion the professor asked for ("if ACO does not consiste
 
 A noise-free comparison would use "common random numbers" (both modes using the same random draws until ACO's first deposit). We decided not to re-run (2026-11-15); it would tie under best-of-all by construction anyway.
 
-### 10.5 First success and exploration
+### 10.5 How far can the search get? First success, the oracle ceiling and exploration *(Medium Important)*
+
+**The question.** Across the 6 iterations (48 walks), how many tasks does the swarm solve, how early, how much of that can a selection rule recover, and how widely does each mode search? The figure has three panels, all cumulative over the iterations (bands = spread over the 3 seeds).
 
 ![First success and paths](results/aggregate/analysis/figures/first_success_and_paths.png)
 
-- **Share of tasks with at least one verified answer so far:**
+**(a) First verified trace: how many tasks get a verified answer.**
+- *Shows:* the share of the 400 tasks with at least one verified answer (score 1.0) among the walks so far.
 
   | After iteration | 1 | 2 | 3 | 4 | 5 | 6 |
   |---|---|---|---|---|---|---|
   | ToT-only | 41.0% | 51.6% | 56.0% | 58.6% | 60.7% | 62.0% |
   | ToT+ACO | 42.9% | 52.7% | 58.5% | 61.3% | 62.9% | 64.3% |
+- *Insight:* most successes come early. 41% of tasks are solved in iteration 1 and the curve flattens afterwards, ending at 62% / 64%. About 36–38% of tasks never get a verified answer in 48 walks. That is the 4B model's limit, not the search's. ACO is ahead already at iteration 1, before any pheromone exists, so that gap is sampling noise (Section 10.4).
 
-  Most successes come early: 41% of tasks are solved in iteration 1, and the curve flattens after that. About 36–38% of tasks never get a verified answer in 48 walks; that is the model's limit, not the search's.
-- **Distinct paths explored per task** (of 243): ToT-only 43.6, ToT+ACO 38.6. ACO explores a little less, because it exploits what worked.
-- **Oracle pass@48** (is *any* of the 48 answers exactly gold?): about 60% for ToT-only and 62% for ToT+ACO. Our selection rule gets within about 3 points of this ceiling.
+**(b) First exact-match trace (oracle): the ceiling for selection.**
+- *Shows:* the same curve, but for walks whose answer equals the gold answer. This is **oracle pass@48**: is *any* of the 48 answers exactly gold? It is an oracle because it uses gold, which the real system cannot see.
+- *Insight:* about 60% (ToT-only) and 62% (ToT+ACO) at iteration 6. This is the best any selection rule could score from these 48 answers. The headline rule gets 57.4% and 59.3%, about 2.5 points below it, so the rule recovers almost everything the search found. The curve sits a few points below (a) because a verified answer is not always the gold one on tasks with several valid answers (Section 2.3).
 
-### 10.6 What the dev path table taught us (20 dev tasks)
+**(c) Distinct paths explored: how widely each mode searches.**
+- *Shows:* the number of different branch paths (of 243) walked per task so far: ToT-only 43.6, ToT+ACO 38.6 after 48 walks.
+- *Insight:* both modes cover only a small part of the tree. The curves coincide until about iteration 3 and then ACO falls behind, because the pheromone makes agents revisit the paths that worked. This is the exploration-versus-exploitation trade-off of ACO, and the only panel here where the two modes separate *after* ACO starts acting. By itself it only shows that ACO narrows the search; that the narrowing is useful is shown in Sections 10.2 and 10.3.
+
+**Reading the three together.** (a) and (b) say what is reachable at all: most solvable tasks are solved early, and the selection rule already sits close to the ceiling. (c) shows ACO's footprint on the search. So extra iterations bring diminishing returns, and ACO's value lies in how the search behaves, not in reaching more tasks.
+
+### 10.6 What the dev path table taught us (20 dev tasks) *(Informational)*
 
 We ran **all 243 paths of 20 dev tasks** (4,860 paths, 12,120 calls, $1.59). That gives the exact quality of every possible path, so we could simulate any ToT/ACO setting offline for free. The simulator was checked against the real solver and matched it within about 2 points. Findings (wide error bars: 20 tasks):
 - **Generation is the bottleneck.** 10 of 20 tasks have **no correct path at all** among the 243. 7 of them never produce even a valid answer: 6–7 people, or 2 people over 4–5 days. The 4B model often does not really compute the free slots: 19% of level-3 outputs already "announce" a final slot, and the slot stated at L3 equals gold in only 9% of paths.
 - **Only level 1 matters clearly:** constraint-first +6.6 points, preference-first −4.5. Level 2 matters weakly, and levels 3–5 are indistinguishable from chance. Yet the finalize call is not redundant: it changes the slot in 23% of paths.
 - **The heuristic η was useless or harmful.** Agents guided by η were 12.9% accurate against 13.1% for uniform agents, and at L1 η favoured the worst branch in 7 of 10 tasks, so we dropped it.
 - **The selection rule matters most.** Best-of-all instead of last-iteration gives +9.8 points for ToT-only at no cost. The v1 ACO "gain" disappears under best-of-all.
-- **The v1 deposit did not learn** (best L1 branch probability 0.292 → 0.295); top-only does (→ 0.55–0.66).
+- **The v1 deposit did not learn.** In v1 every answer, even a bad one, added pheromone, so the pheromone just counted visits (probability on the best L1 branch 0.292 → 0.295). With top-only, only perfect answers add pheromone, and it learns (→ 0.55–0.66).
 - **Early stopping** at the first verified answer gives the same accuracy with 62% of the calls. We did not use it because it stops ACO from acting (Section 6).
 - **Budget curve (best-of-all):** 38.5% with 8 walks, 45.0% with 16, 46.9% with 24, 48.9% with 48 (ceiling 50%). The n × T split does not matter for best-of-all.
 - **A verifier "look-ahead"** (judging the slot stated in intermediate steps to prune paths) works as a signal but gains under 1 point and wrongly prunes 13–22% of the correct paths, so it was not adopted.
@@ -630,6 +663,25 @@ We ran **all 243 paths of 20 dev tasks** (4,860 paths, 12,120 calls, $1.59). Tha
 ![Accuracy by rule and category](results/aggregate/analysis/figures/accuracy_by_rule_and_category.png)
 
 This one figure summarises Sections 9.2 and 9.4, with the sampling control included.
+
+### 10.8 Paired tests (McNemar): is a gap real? *(Informational)*
+
+Two systems answer the **same 400 tasks**, so we compare them task by task instead of comparing two percentages. Tasks both get right or both get wrong say nothing about which is better. Only the **disagreements** count: tasks where exactly one system is correct.
+
+- **The test.** If the two systems were equally good, each side would win about half of the disagreements, like a fair coin. McNemar's exact test gives the probability of a split at least as lopsided as the observed one under that fair-coin assumption (the **p-value**). A small p (conventionally below 0.05) means the gap is unlikely to be chance alone. It is *not* the probability that the gap is chance, and a large p does not prove the systems are equal; it only means the data cannot tell them apart.
+- **Run per seed**, so a result cannot hinge on one lucky seed. Source: `results/aggregate/main/paired_tests.csv`.
+- **What it cannot see.** The test treats each run as fixed. It does not capture that another seed would draw different random paths, which is why we also look at all three seeds and at the pooled CI.
+
+| Comparison (headline rule, seed 0) | Only A correct | Only B correct | p |
+|---|---|---|---|
+| ToT+ACO vs baseline | 167 | 10 | < 0.0001 |
+| ToT-only vs baseline | 156 | 11 | < 0.0001 |
+| ToT+ACO vs ToT-only | 21 | 9 | 0.043 |
+
+- **Swarm vs baseline:** about 160 tasks flip to correct against about 10 that flip the other way, in every seed. A 16-to-1 split is not chance.
+- **ToT+ACO vs ToT-only, seed 0:** 21 vs 9 gives p = 0.043. If the two modes were equal, a split this lopsided would occur only about 4% of the time, so in this seed ACO's lead is unlikely to be pure luck.
+- **ToT+ACO vs ToT-only, seeds 1 and 2:** the disagreements are balanced (20 vs 16 and 23 vs 16; p = 0.62 and 0.34), well within chance. Only 1 of 3 seeds crosses 0.05, and with several tests a lucky seed is expected. So the accuracy gain is **small and not consistent** (Section 9.1), and under best-of-all the gap is noise by construction (Section 10.4). The robust ACO result is the search effect (Section 10.2), not a significant accuracy gain.
+- The **pooled** differences in Sections 9.1 to 9.3 add a bootstrap CI over tasks on the per-task difference (method: `conceptual-clarifications.md`, entry 4). For ACO vs ToT-only it is +1.9 [+0.3, +3.6], which barely excludes zero.
 
 ---
 

@@ -214,11 +214,12 @@ def agreement_rows(aco: Sequence[Run], tot: Sequence[Run], n_boot: int = 2000, s
                 continue
             if (qq == qq.max()).sum() != 1 or (qq == qq.min()).sum() != 1:
                 continue
-            informative.append((tid, int(qq.argmax()), int(qq.argmin())))
+            informative.append((tid, int(qq.argmax()), int(qq.argmin()), float(qq.max()), float(qq.min()), float(np.median(qq))))
         for run in aco:
             masses_by_it: Dict[int, List[float]] = defaultdict(list)
             top1_best, top1_worst, final_mass, final_worst_mass = [], [], [], []
-            for tid, best, worst in informative:
+            final_mid_mass, rate_best, rate_mid, rate_worst = [], [], [], []
+            for tid, best, worst, q_best, q_worst, q_mid in informative:
                 task = run.tasks[tid]
                 if not any(t.verified for t in task.traces):
                     continue  # no deposit ever happened: pheromone cannot have learned
@@ -228,6 +229,10 @@ def agreement_rows(aco: Sequence[Run], tot: Sequence[Run], n_boot: int = 2000, s
                 p = probs_from_tau(task.tau_after[n_it - 1])[lvl]
                 final_mass.append(float(p[best]))
                 final_worst_mass.append(float(p[worst]))
+                final_mid_mass.append(float(1.0 - p[best] - p[worst]))  # the remaining (middle-ranked) branch
+                rate_best.append(q_best)
+                rate_mid.append(q_mid)
+                rate_worst.append(q_worst)
                 am = np.flatnonzero(p == p.max())
                 top1_best.append(float(len(am) == 1 and am[0] == best))
                 top1_worst.append(float(len(am) == 1 and am[0] == worst))
@@ -245,6 +250,10 @@ def agreement_rows(aco: Sequence[Run], tot: Sequence[Run], n_boot: int = 2000, s
                     "mass_ci_low": float(np.quantile(boots, 0.025)),
                     "mass_ci_high": float(np.quantile(boots, 0.975)),
                     "mass_on_worst_branch": float(np.mean(final_worst_mass)),
+                    "mass_on_middle_branch": float(np.mean(final_mid_mass)),
+                    "tot_rate_best_branch": float(np.mean(rate_best)),
+                    "tot_rate_middle_branch": float(np.mean(rate_mid)),
+                    "tot_rate_worst_branch": float(np.mean(rate_worst)),
                     "top1_is_best": float(np.mean(top1_best)),
                     "top1_is_worst": float(np.mean(top1_worst)),
                     "chance": 1 / 3,
