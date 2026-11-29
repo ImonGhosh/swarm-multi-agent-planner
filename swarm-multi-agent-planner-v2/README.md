@@ -71,47 +71,9 @@ Large language models (LLMs) struggle with constrained planning tasks and are ex
 
 Every task is solved independently, and the pheromone is local to the task (reset at its start).
 
-```
-                                   ONE TASK
-                                      |
-                   pheromone table: every branch tau = 1.0
-                                      |
-                                      v
-+-- ITERATION t = 1 ... 6 ---------------------------------------------------+
-|                                                                            |
-| Agent 1      Agent 2      Agent 3     ...     Agent 8     (in parallel)    |
-|    |            |            |                   |                         |
-|    v            v            v                   v                         |
-| +--------------------------------------------------------------------+     |
-| | WALK THE TREE: 5 levels, pick 1 of 3 branches at each level        |     |
-| | TREE LEVELS: L1 parse -> L2 organize -> L3 availability ->         |     |
-| |              L4 preferences -> L5 answer                           |     |
-| |                                                                    |     |
-| | In ToT-only mode: random branch selection with uniform probability |     |
-| | With ACO enabled: branch selection probability ~ pheromone         |     |
-| +--------------------------------------------------------------------+     |
-|    |            |            |                   |                         |
-|    v            v            v                   v                         |
-| one proposed slot per agent                                                |
-|    |                                                                       |
-|    v                                                                       |
-| VERIFIER scores every slot (0 ... 1.0)                                     |
-|    |                                                                       |
-|    v                                                                       |
-| With ACO enabled: evaporate pheromone, then deposit on the branches of     |
-| every walk the verifier scored 1.0                                         |
-|                                                                            |
-+----------------------------------------------------------------------------+
-                                      |
-                                      v
-           48 scored answers (8 agents x 6 iterations), all logged
-                                      |
-                                      v
-                       SELECTION RULE picks one answer
-                                      |
-                                      v
-              "Here is the proposed time: Monday, 14:30 - 15:30"
-```
+![Search loop](docs/images/fig_search_loop.png)
+
+**Search loop for one task.** In each iteration, eight agents independently walk the five-level tree (the highlighted path is one walk), a finalize call formats the answer and the deterministic verifier scores it. With ACO enabled, verified walks (score 1.0) deposit pheromone that biases the branch choices of the next iteration; without ACO, branches are drawn uniformly. After six iterations a fixed rule selects one of the 48 answers.
 
 - **Agent:** one independent walk of the tree with the same SLM. Agents have no memory and do not talk to each other. With ACO enabled, they coordinate only indirectly, through the shared pheromone table (stigmergy, as ants do).
 - **Agent trace/Walk:** the complete walk of one agent through the tree: its five branch choices, the intermediate outputs and the final answer (6 LLM calls).
@@ -237,16 +199,16 @@ All results use the 400 test tasks and report the solve rate as the mean over se
 
 **Main findings**
 1. **Both swarm configurations, ToT-only and ToT+ACO, gain 36–38 points over the baseline** (Table 1).
-2. **Structured exploration carries the main gain**, not repeated attempts: the equal-budget sampling control reaches only 27.7% (Table 1), because its 48 samples contain only 1.7 distinct answers per task, against 8.0 for ToT-only.
+2. **Structured exploration carries the main gain**, not repeated attempts: the equal-budget sampling control reaches only 27.7% (Table 1), because its samples are nearly identical (1.7 distinct answers per task), whereas the tree forces diverse reasoning (8.0 for ToT-only).
 3. **ACO steers the search.** The share of walks producing verified answers rises from 12.6% in iteration 1 to 39.3% in iteration 6, while it stays flat at about 13% for ToT-only (Figure 1).
 4. **The pheromone learns the right branches.** It concentrates on the branches that independently perform best, most clearly at the early levels, where the choice of strategy matters most (Figure 2).
-5. **ACO's accuracy gain over ToT-only is small and inconsistent:** +1.9 points (95% CI [+0.3, +3.6]), significant in 1 of 3 seeds. Under majority voting, which does not use the verifier, ACO lifts the solve rate from 13.0% to 37.7%. So we claim that ACO steers the search, not that it beats ToT-only in accuracy.
+5. **ACO's accuracy gain over ToT-only is small and inconsistent:** +1.9 points (95% CI [+0.3, +3.6]), significant in 1 of 3 seeds, because most solvable tasks already have a verified answer before the pheromone has learned anything. ACO's effect shows more clearly when the final answer is chosen without the verifier, by majority vote: there it lifts the solve rate from 13.0% to 37.7%. Without ACO the walks spread over many different answers, whereas with ACO later agents follow the strategies that already worked, so the correct answer becomes the most frequent one. So we claim that ACO steers the search and makes the swarm converge on good answers, not that it beats ToT-only in final accuracy.
 
-![Figure 1](docs/images/verified_share_per_iteration.png)
-**Figure 1.** Share of agent traces per iteration whose answer the verifier scores 1.0
+![Figure 1](docs/images/fig_verified_share.png)
+**Figure 1.** Share of agent walks per iteration whose answer the verifier scores 1.0 (mean over seeds; bands ±1 SD). (a) All 400 tasks. (b) Difference ToT+ACO minus ToT-only with a 95% bootstrap CI over tasks.
 
-![Figure 2](results/aggregate/analysis/figures/pheromone_vs_branch_quality.png)
-**Figure 2.** ACO's pheromone against the true quality of each branch.
+![Figure 2](docs/images/fig_pheromone_quality.png)
+**Figure 2.** ACO's pheromone against the true quality of each branch. (a) Verified rate of the truly best, middle and worst branch of each level, measured in the independent ToT-only runs. (b) ACO's final probability on the same branches. (c) ACO's probability on the truly best branch over the iterations.
 
 ---
 

@@ -182,6 +182,33 @@ def fig_verified_share(tables: Path, out: Path) -> None:
     save(fig, out, "fig_verified_share")
 
 
+def fig_verified_share_readme(tables: Path, out: Path) -> None:
+    """Two-panel version for the README (panels a and c of fig_verified_share), PNG only."""
+    per_it = read(tables / "per_iteration.csv")
+    diff = read(tables / "verified_share_difference.csv")
+    fig, axes = plt.subplots(1, 2, figsize=(FULL_W * 0.7, 1.85))
+    line_panel(axes[0], by_config_it(per_it, "verified_trace_share"), "verified walks (%)")
+    title(axes[0], "(a) verified walks, all tasks")
+    axes[0].legend(loc="upper left")
+    x = np.array([int(r["it"]) for r in diff])
+    d = np.array([float(r["difference"]) for r in diff]) * 100
+    lo = np.array([float(r["ci_low"]) for r in diff]) * 100
+    hi = np.array([float(r["ci_high"]) for r in diff]) * 100
+    ax = axes[1]
+    ax.axhline(0, color=LIGHT, lw=0.8)
+    ax.plot(x, d, color=MUSTARD, lw=1.6, marker="o", ms=3)
+    ax.fill_between(x, lo, hi, color=MUSTARD, alpha=0.22, lw=0)
+    ax.set_xlabel("iteration")
+    ax.set_ylabel("ToT+ACO $-$ ToT-only (pp)")
+    ax.set_xticks(range(1, 7))
+    title(ax, "(b) difference, 95% CI over tasks")
+    fig.tight_layout(w_pad=1.2)
+    out.mkdir(parents=True, exist_ok=True)
+    fig.savefig(out / "fig_verified_share.png", bbox_inches="tight", pad_inches=0.02)
+    plt.close(fig)
+    print(f"wrote {out / 'fig_verified_share'}.png")
+
+
 # --------------------------------------------------------------------------------------------
 # Figure: pheromone vs. true branch quality (RQ2a)
 # --------------------------------------------------------------------------------------------
@@ -342,14 +369,21 @@ def main() -> None:
     parser.add_argument("--tables", default=str(ROOT / "results" / "aggregate" / "analysis" / "tables"))
     parser.add_argument("--main", default=str(ROOT / "results" / "aggregate" / "main"))
     parser.add_argument("--out", default=str(ROOT / "paper" / "figures"))
+    parser.add_argument("--readme_out", default=str(ROOT / "docs" / "images"),
+                        help="folder for the figures shown in README.md (PNG)")
     args = parser.parse_args()
     tables, main_dir, out = Path(args.tables), Path(args.main), Path(args.out)
+    readme_out = Path(args.readme_out)
     fig_structure_vs_sampling(main_dir, tables, out)
     fig_verified_share(tables, out)
     fig_pheromone_quality(tables, out)
     fig_rules_and_categories(main_dir, out)
     fig_search_dynamics(tables, out)
     fig_verifier_scores(tables, out)
+    # README figures: the pheromone figure as in the paper, the verified-share figure without panel (b)
+    fig_pheromone_quality(tables, readme_out)
+    (readme_out / "fig_pheromone_quality.pdf").unlink(missing_ok=True)
+    fig_verified_share_readme(tables, readme_out)
 
 
 if __name__ == "__main__":
