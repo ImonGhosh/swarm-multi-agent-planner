@@ -1,7 +1,5 @@
 # Decentralized SLM Swarm Reasoning for Constrained Planning
 
-Can a decentralized swarm of small language models (SLMs) solve constrained planning tasks better than a single small model? This repository studies that question on the Calendar Scheduling task of NATURAL PLAN. Multiple agents of a 4B-parameter model explore a Tree of Thoughts of alternative reasoning strategies and coordinate through Ant Colony Optimization (ACO), without any manager agent.
-
 ## Versions
 
 | Folder | Content |
