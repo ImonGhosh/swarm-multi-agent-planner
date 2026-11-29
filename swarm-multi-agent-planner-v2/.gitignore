@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+
+# LLM response cache (large, about 570 MB; shared on request, see README.md Section 7)
+results/cache/
+results/cache_import/
+*.sqlite-wal
+*.sqlite-shm
