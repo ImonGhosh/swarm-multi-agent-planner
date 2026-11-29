@@ -7,7 +7,7 @@ __pycache__/
 build/
 dist/
 
-# LLM response cache (large; published as a release archive, see PLAN.md Phase 6)
+# LLM response cache (large, about 570 MB; shared on request, see README.md Section 7)
 results/cache/
 results/cache_import/
 *.sqlite-wal

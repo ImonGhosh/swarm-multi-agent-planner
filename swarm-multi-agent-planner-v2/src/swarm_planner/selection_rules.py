@@ -1,4 +1,4 @@
-"""Final-prediction selection rules (decision 11, PHASE4.md D2).
+"""Final-prediction selection rules (see README.md, Section 3.5).
 
 A search leaves up to n x T traces (48 with the default budget). A *rule* picks the one answer
 that is submitted. The rule is separate from the quality score: the score drives the pheromone

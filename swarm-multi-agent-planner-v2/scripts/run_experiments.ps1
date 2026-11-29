@@ -37,7 +37,7 @@ $Bound = $PSBoundParameters   # the script's own parameters (inside a function $
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
 $Py = Join-Path $Root ".venv\Scripts\python.exe"
-if (-not $DryRun -and -not (Test-Path $Py)) { throw "Missing $Py - create the virtual environment first (see PHASE0.md)." }
+if (-not $DryRun -and -not (Test-Path $Py)) { throw "Missing $Py - create the virtual environment first (see README.md, Section 5)." }
 
 function Invoke-Py {
     if ($DryRun) { Write-Host "python $args"; return }

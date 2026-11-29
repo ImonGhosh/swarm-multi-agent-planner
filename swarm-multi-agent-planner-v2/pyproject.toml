@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "swarm-planner"
 version = "2.0.0.dev0"
 description = "Decentralized SLM swarm reasoning (Tree-of-Thought + Ant Colony Optimization) for constrained calendar planning."
-readme = "PLAN.md"
+readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.26",

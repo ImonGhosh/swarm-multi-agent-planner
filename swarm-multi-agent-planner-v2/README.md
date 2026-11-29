@@ -2,7 +2,7 @@
 
 Can a swarm of small language models plan together without a central manager, the way ants find good paths without a leader? This project explores that idea on a constrained planning task, calendar scheduling. Each agent reasons through a tree of alternative strategies, and Ant Colony Optimization (ACO) lets the swarm coordinate through shared pheromone: strategies that led to verified answers become more attractive for the agents that follow. The repository provides the full implementation, the experiments that test whether ACO really influences the search, and everything needed to reproduce them.
 
-- **Paper:** _link to be added_
+- **Paper:** [Decentralized SLM Swarm Reasoning for Constrained Planning (PDF)](paper/Decentralized%20SLM%20Swarm%20Reasoning%20for%20Constrained%20Planning.pdf)
 
 ## Contents
 1. [Overview](#1-overview)
@@ -22,15 +22,13 @@ Can a swarm of small language models plan together without a central manager, th
 
 ## 1. Overview
 
-Large language models plan poorly on constrained tasks and are expensive to run at scale. This project studies whether a swarm of *small* models, with decentralized coordination through shared pheromone, can do better. The agents propose answers and a deterministic verifier judges them.
+Large language models (LLMs) struggle with constrained planning tasks and are expensive to run. In this project, we examine how far a swarm of small language models (SLMs), which are significantly cheaper to run, can improve on a single SLM for such tasks. Multiple agents explore alternative reasoning strategies and coordinate in a decentralized manner.
 
-**Overall research question.** Can we merge the high-level semantic reasoning abilities of LLMs with the decentralised coordination principles of swarm intelligence to create a new form of collective semantic intelligence?
+**Main research question.** Can a decentralized swarm of small language models solve constrained planning tasks better than a single small model?
 
 **Research sub-questions**
-1. **Swarm:** does a swarm of SLM agents exploring alternative reasoning strategies outperform a single SLM?
-2. **Structure:** is the swarm's gain over a single SLM due to its structured exploration, or simply due to more attempts?
-3. **ACO and the search:** does ACO coordination, with no centralized manager agent, influence how the swarm searches?
-4. **ACO and accuracy:** does ACO coordination improve the final solve rate compared with the same swarm without ACO?
+1. **RQ1:** Does structured exploration of alternative reasoning strategies by multiple agents improve accuracy over a single SLM?
+2. **RQ2:** Does swarm coordination through Ant Colony Optimization (a) influence how the agents explore the reasoning strategies, and (b) further improve accuracy?
 
 ---
 
@@ -86,7 +84,7 @@ Every task is solved independently, and the pheromone is local to the task (rese
 |    v            v            v                   v                         |
 | +--------------------------------------------------------------------+     |
 | | WALK THE TREE: 5 levels, pick 1 of 3 branches at each level        |     |
-| | TREE LEVELS: L1 parse -> L2 organise -> L3 availability ->         |     |
+| | TREE LEVELS: L1 parse -> L2 organize -> L3 availability ->         |     |
 | |              L4 preferences -> L5 answer                           |     |
 | |                                                                    |     |
 | | In ToT-only mode: random branch selection with uniform probability |     |
@@ -115,7 +113,7 @@ Every task is solved independently, and the pheromone is local to the task (rese
               "Here is the proposed time: Monday, 14:30 - 15:30"
 ```
 
-- **Agent:** a single LLM agent, i.e. one instance of the SLM. Agents have no memory and do not talk to each other. With ACO enabled, they coordinate only indirectly, through the shared pheromone table (stigmergy, as ants do).
+- **Agent:** one independent walk of the tree with the same SLM. Agents have no memory and do not talk to each other. With ACO enabled, they coordinate only indirectly, through the shared pheromone table (stigmergy, as ants do).
 - **Agent trace/Walk:** the complete walk of one agent through the tree: its five branch choices, the intermediate outputs and the final answer (6 LLM calls).
 - **Iteration:** one round of 8 agent traces run in parallel, followed by a pheromone update in ToT+ACO. Without ACO, the iterations are simply more random samples.
 - **Budget:** 8 agents × 6 iterations = 48 agent traces = 288 LLM calls per task.
@@ -128,7 +126,7 @@ Tree of Thoughts (ToT) breaks a problem into successive reasoning levels and off
 | Level | Goal | Branch A | Branch B | Branch C |
 |---|---|---|---|---|
 | **L1** Parse the task | what must be scheduled | constraint-first | people-first | preference-first |
-| **L2** Organise calendars | structure the busy times | participant-wise | day-wise | mixed (day, then person) |
+| **L2** Organize calendars | structure the busy times | participant-wise | day-wise | mixed (day, then person) |
 | **L3** Generate availability | find free windows | free-slot computation (per person, then intersect) | candidate enumeration, then removal | progressive elimination |
 | **L4** Apply preferences | choose among candidates | earliest-valid | preference-priority | conservative (keep a buffer) |
 | **L5** Final answer | produce the answer | direct output | one-step self-check | format check |
@@ -150,7 +148,7 @@ hard check failed: score = 0.49 × (hard checks passed / hard checks total)     
 ```
 Every valid answer therefore outranks every invalid one, and **verified** means a score of exactly 1.0.
 
-The verifier is used for (a) scoring every answer, (b) deciding the pheromone deposit, and (c) the selection rule. Checked against all 1,000 gold answers, gold scores 1.0 and is a top-scoring slot in every task. Because the verifier enumerates every valid slot, it is also a strong solver on its own; we report that as a reference row (Section 4).
+The verifier is used for (a) scoring every answer, (b) deciding the pheromone deposit, and (c) the selection rule. Checked against all 1,000 gold answers, gold scores 1.0 and is a top-scoring slot in every task.
 
 ### 3.4 Ant Colony Optimization (`src/swarm_planner/aco/`)
 
@@ -170,7 +168,7 @@ In our setting, the agents are the ants, a path through the tree is a route, and
   ![Deposit rule](docs/images/aco_deposit_rule.png)
 
 *Example* 
-- Start with τ = (1, 1, 1). In iteration 1, two traces are verified and both used L1 Branch 1. After the update, τ = (0.9 + 2, 0.9, 0.9) = (2.9, 0.9, 0.9), so p ≈ (0.62, 0.19, 0.19) and about 62% of the agents start with this branch at L1 in iteration 2. 
+- Start with τ = (1, 1, 1). In iteration 1, two traces are verified and both used L1 branch A. After the update, τ = (0.9 + 2, 0.9, 0.9) = (2.9, 0.9, 0.9), so p ≈ (0.62, 0.19, 0.19) and about 62% of the agents start with this branch at L1 in iteration 2. 
 - If no trace is verified, only evaporation applies; it scales all values equally, so the probabilities do not change.
 
 ### 3.5 Selection rules (`src/swarm_planner/selection_rules.py`)
@@ -186,14 +184,14 @@ After all 8 agents complete their walks for all 6 iterations, producing a total 
 | `best_of_last3` / `best_of_last2` | The **best answer** of the **last 3 / 2 iterations**. |
 | `last_iteration` | The **best answer** of last iteration only (the rule of our first version). |
 | `majority_vote` | The **most frequent answer** of **all 48**; the verifier is not used. |
-| `early_stop` | The best answer up to the first iteration that contains a verified answer. |
+| `early_stop` | The **first verified answer** found; if there is none, the best answer of all 48. |
 
-Here, a "Best answer" is chosen by comparing the verifier scores, followed by the share of hard and soft preferences met.
+Here, the "best answer" is ordered by verifier score, then by the share of preferences met, then by the earlier slot. All rules except `majority_vote` use the verifier.
 
 We chose `verified_last3` as the headline selection rule for three reasons:
 - **It reads the later iterations,** where the pheromone has had time to act, so it reflects what ACO's search produces. `best_of_all` would settle on the first verified answer and hide any effect of ACO.
 - **It filters only verified results,** which keeps both swarm modes well above the baseline.
-- A **dedicated dev-set only analysis** was used to finalize this as the main rule
+- **It was fixed before any test run,** based on an analysis of the development set only.
 
 ### 3.6 Compared configurations
 
@@ -226,7 +224,7 @@ The model was chosen from five SLMs evaluated on the full 1,000 tasks: `gemma-3-
 
 ## 4. Results
 
-All results use the 400 test tasks and report the solve rate as the mean over seeds 0, 1, 2. The swarm rows apply the headline selection rule `verified_last3`. The full results, including all selection rules and per-category tables, are in the paper: _link to be added_.
+All results use the 400 test tasks and report the solve rate as the mean over seeds 0, 1, 2. The swarm rows apply the headline selection rule `verified_last3`. The full results, including paired tests, all selection rules and per-category results, are in the [paper](paper/Decentralized%20SLM%20Swarm%20Reasoning%20for%20Constrained%20Planning.pdf).
 
 **Table 1. Solve rate.**
 
@@ -238,11 +236,11 @@ All results use the 400 test tasks and report the solve rate as the mean over se
 | ToT+ACO | **59.3% ± 1.3** |
 
 **Main findings**
-1. The **swarm-based ToT and ToT+ACO configurations gain 36-38 points over the baseline** (Table 1)
-2. The **tree structure carries the main gain** and it is not merely a result of repeated attempts (The Sampling control configuration reaches only 27.7%) (Table 1)
-3. **ACO influences the search.** By iteration 6, 39.3% of ACO's walks produce verified results against 13.6% for ToT-only, which stays flat (Figure 1).
-4. **The pheromone learns the right branches.** At the initial levels, ACO's favourite branch is the truly best one. At later levels, the choice matters less. (Figure 2)
-5. **ACO's gain over ToT-only is small and inconsistent:** +1.9 points (95% CI [+0.3, +3.6]), significant in 1 of 3 seeds. So we claim that ACO influences the search, not that it beats ToT-only in accuracy.
+1. **Both swarm configurations, ToT-only and ToT+ACO, gain 36–38 points over the baseline** (Table 1).
+2. **Structured exploration carries the main gain**, not repeated attempts: the equal-budget sampling control reaches only 27.7% (Table 1), because its 48 samples contain only 1.7 distinct answers per task, against 8.0 for ToT-only.
+3. **ACO steers the search.** The share of walks producing verified answers rises from 12.6% in iteration 1 to 39.3% in iteration 6, while it stays flat at about 13% for ToT-only (Figure 1).
+4. **The pheromone learns the right branches.** It concentrates on the branches that independently perform best, most clearly at the early levels, where the choice of strategy matters most (Figure 2).
+5. **ACO's accuracy gain over ToT-only is small and inconsistent:** +1.9 points (95% CI [+0.3, +3.6]), significant in 1 of 3 seeds. Under majority voting, which does not use the verifier, ACO lifts the solve rate from 13.0% to 37.7%. So we claim that ACO steers the search, not that it beats ToT-only in accuracy.
 
 ![Figure 1](docs/images/verified_share_per_iteration.png)
 **Figure 1.** Share of agent traces per iteration whose answer the verifier scores 1.0
@@ -318,6 +316,7 @@ With the LLM cache at `results/cache/llm_cache.sqlite`, any run can be replayed 
 ## 8. Repository layout
 
 ```
+paper/           the paper (PDF)
 configs/         one YAML per reported configuration
 data/            curated_400.json (test), dev_100.json (dev), manifest.json (hashes),
                  verifier_known_exceptions.json
@@ -370,16 +369,14 @@ The six ToT runs share one cache, so identical requests were paid for only once:
 
 ## 11. Limitations
 
-- **The verifier is effectively a solver.** Our verifier is a near-perfect quality signal, which makes it a weak test of ACO's influence. A learned reward model is a better approach and can be future work.
+- **Strong deterministic quality signal.** The task-specific verifier judges answers almost exactly. A noisier quality signal, such as a learned reward model, would be a more demanding test of ACO's credit assignment.
 - **Solve rate undercounts valid answers.** On the 166 tasks with several equally good answers, any slot other than the gold one counts as wrong, so no system can reach 100%.
-- **ACO's gain in solve rate is small and inconsistent** (+1.9, significant in 1 of 3 seeds). So, we can only claim ACO influences the search process and is a valid decentralized approach.
-- **One model, one provider, temperature 0.** The provider is not perfectly deterministic at temperature 0, so the cache keeps one answer per request.
-- **The model is the limit:** about 36% of tasks never get a verified answer from the 4B model in 48 walks.
-- **Curated subset & dev analysis:** We use a curated subset of only 400 tasks of the total 1,000. Also, design decisions rest on a dev analysis of only 20 tasks.
-- **The headline selection rule was chosen with ACO in mind.** The rule was selected based on dev-set analysis since it reflected ACO's effect most clearly. For transparency, results for all alternative rules are reported parallelly.
+- **Small and inconsistent ACO accuracy gain.** Under the main selection rule, the gain of ToT+ACO over ToT-only is small and significant in only one of three seeds.
+- **Scope.** The test set is a curated subset of NATURAL PLAN (400 of the 1,000 calendar-scheduling tasks) and covers one of its three task types.
+- **Degree of decentralization.** There is no manager agent, and agents coordinate only through the pheromone, but each task still has one shared pheromone table and a central verifier.
 
 ## 12. Citation
 
-_Paper reference to be added._
+Imon Kalyan Ghosh, Ishmita Basu, Abhishek Pannase and Vachana V. *Decentralized SLM Swarm Reasoning for Constrained Planning: A Tree-of-Thought and Ant Colony Optimization Approach.* Faculty of Computer Science, Otto von Guericke University Magdeburg. [PDF](paper/Decentralized%20SLM%20Swarm%20Reasoning%20for%20Constrained%20Planning.pdf)
 
 NATURAL PLAN: Zheng et al., 2024, Google DeepMind, <https://github.com/google-deepmind/natural-plan>. The official evaluator in `scripts/evaluate.py` keeps its original Apache-2.0 license header.

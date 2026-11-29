@@ -19,7 +19,7 @@ cd "$(dirname "$0")/.."
 
 if [ -x ".venv/bin/python" ]; then PY=".venv/bin/python"; else PY=".venv/Scripts/python.exe"; fi
 if [ -z "${DRY_RUN:-}" ] && [ ! -x "$PY" ]; then
-  echo "Missing $PY - create the virtual environment first (see PHASE0.md)." >&2; exit 1
+  echo "Missing $PY - create the virtual environment first (see README.md, Section 5)." >&2; exit 1
 fi
 
 run_py() {
