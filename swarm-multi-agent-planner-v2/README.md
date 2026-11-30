@@ -75,9 +75,9 @@ Every task is solved independently, and the pheromone is local to the task (rese
 
 **Search loop for one task.** In each iteration, eight agents independently walk the five-level tree (the highlighted path is one walk), a finalize call formats the answer and the deterministic verifier scores it. With ACO enabled, verified walks (score 1.0) deposit pheromone that biases the branch choices of the next iteration; without ACO, branches are drawn uniformly. After six iterations a fixed rule selects one of the 48 answers.
 
-- **Agent:** one independent walk of the tree with the same SLM. Agents have no memory and do not talk to each other. With ACO enabled, they coordinate only indirectly, through the shared pheromone table (stigmergy, as ants do).
-- **Agent trace/Walk:** the complete walk of one agent through the tree: its five branch choices, the intermediate outputs and the final answer (6 LLM calls).
-- **Iteration:** one round of 8 agent traces run in parallel, followed by a pheromone update in ToT+ACO. Without ACO, the iterations are simply more random samples.
+- **Agent:** a single SLM, walking the tree. Agents have no memory and do not talk to each other. With ACO enabled, they coordinate only indirectly, through the shared pheromone table (stigmergy, as ants do).
+- **Agent trace/Walk:** the complete walk of one agent through the tree: its five branch choices, the intermediate outputs and the final answer.
+- **Iteration:** one round of 8 agent traces run in parallel, followed by a pheromone update when ACO is enabled. Without ACO, the iterations are simply more random samples.
 - **Budget:** 8 agents × 6 iterations = 48 agent traces = 288 LLM calls per task.
 - **Caching:** identical LLM requests are cached, so agents that share a path prefix share calls.
 
@@ -199,8 +199,8 @@ All results use the 400 test tasks and report the solve rate as the mean over se
 
 **Main findings**
 1. **Both swarm configurations, ToT-only and ToT+ACO, gain 36–38 points over the baseline** (Table 1).
-2. **Structured exploration carries the main gain**, not repeated attempts: the equal-budget sampling control reaches only 27.7% (Table 1), because its samples are nearly identical (1.7 distinct answers per task), whereas the tree forces diverse reasoning (8.0 for ToT-only).
-3. **ACO steers the search.** The share of walks producing verified answers rises from 12.6% in iteration 1 to 39.3% in iteration 6, while it stays flat at about 13% for ToT-only (Figure 1).
+2. **Structured exploration, not repeated attempts, drives the gain.**: the equal-budget sampling control reaches only 27.7% (Table 1), because its samples are nearly identical (1.7 distinct answers per task), whereas the tree forces diverse reasoning (8.0 for ToT-only).
+3. **ACO steers the search.** The share of walks producing correct answers rises from 12.6% in iteration 1 to 39.3% in iteration 6, while it stays flat at about 13% for ToT-only (Figure 1).
 4. **The pheromone learns the right branches.** It concentrates on the branches that independently perform best, most clearly at the early levels, where the choice of strategy matters most (Figure 2).
 5. **ACO's accuracy gain over ToT-only is small and inconsistent:** +1.9 points (95% CI [+0.3, +3.6]), significant in 1 of 3 seeds, because most solvable tasks already have a verified answer before the pheromone has learned anything. ACO's effect shows more clearly when the final answer is chosen without the verifier, by majority vote: there it lifts the solve rate from 13.0% to 37.7%. Without ACO the walks spread over many different answers, whereas with ACO later agents follow the strategies that already worked, so the correct answer becomes the most frequent one. So we claim that ACO steers the search and makes the swarm converge on good answers, not that it beats ToT-only in final accuracy.
 
