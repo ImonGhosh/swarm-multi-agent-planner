@@ -1,4 +1,4 @@
-# Decentralized SLM Swarm Reasoning for Calendar Scheduling (v2)
+# Decentralized SLM Swarm Reasoning for Constrained Planning Tasks
 
 Can a swarm of small language models plan together without a central manager, the way ants find good paths without a leader? This project explores that idea on a constrained planning task, calendar scheduling. Each agent reasons through a tree of alternative strategies, and Ant Colony Optimization (ACO) lets the swarm coordinate through shared pheromone: strategies that led to verified answers become more attractive for the agents that follow. The repository provides the full implementation, the experiments that test whether ACO really influences the search, and everything needed to reproduce them.
 
